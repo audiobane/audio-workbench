@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 The history of the tools before they were merged is in
 [docs/changelog](docs/changelog).
 
+## [Unreleased]
+
+### Changed
+- Updated repository URLs for the move to `audiobane/audio-workbench`.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed
