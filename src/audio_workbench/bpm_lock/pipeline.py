@@ -50,6 +50,7 @@ class SectionResult:
     detected_bpm: float
     bpm: float                        # locked tempo
     after: tempo_map.TempoStats | None
+    half_beat_shifts: list[float]     # output times of half-beat switches left out of `after`
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,7 @@ class BpmLocker:
         results = []
         for s in sections:
             after = None
+            shifts: list[float] = []
             out_start = out_end = 0.0
             if tmap is not None:
                 out_start = float(tmap.beat_targets[s.start])
@@ -179,9 +181,11 @@ class BpmLocker:
                     raw = _within(check.raw_beats, out_start, out_end)
                     repaired = _within(check.repaired, out_start, out_end)
                     if len(repaired) >= 2 * tempo_map.ANALYSIS_WINDOW:
+                        raw, repaired, shifts = tempo_map.undo_half_beat_shifts(
+                            raw, repaired, out_start, 60.0 / s.bpm)
                         after = tempo_map.analyse(raw, repaired)
             results.append(SectionResult(float(beats[s.start]), float(beats[s.end]), out_start,
-                                         s.end - s.start, s.detected_bpm, s.bpm, after))
+                                         s.end - s.start, s.detected_bpm, s.bpm, after, shifts))
         return results
 
 

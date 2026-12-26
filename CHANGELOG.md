@@ -12,6 +12,12 @@ The history of the tools before they were merged is in
 ### Changed
 - Updated repository URLs for the move to `audiobane/audio-workbench`.
 
+### Fixed
+- `bpm-lock` no longer reports a large drift when its verification tracker sits
+  on the off-beat for part of a steady output. The switch is left out of the
+  statistics and its time is reported instead (`half_beat_shifts` in the JSON
+  report).
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed

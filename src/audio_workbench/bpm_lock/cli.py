@@ -81,6 +81,11 @@ def _clock(seconds: float) -> str:
 
 def _format(r: Report) -> str:
     text = _format_tempo(r)
+    shifts = [t for s in r.sections for t in s.half_beat_shifts]
+    if shifts:
+        text += (f"\n  half-beat switch in the check at {', '.join(_clock(t) for t in shifts)}, "
+                 "not counted as drift: usually the tracker moving to the off-beat; "
+                 "listen there to rule out a real jump")
     if r.is_stem_set and not r.skipped:
         text += f"\n  {len(r.outputs)} stems written to {Path(r.outputs[0]).parent}"
     return text

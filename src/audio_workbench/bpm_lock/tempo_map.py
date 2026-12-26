@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
 
-from ..core.beats import nearest_distance, robust_smooth
+from ..core.beats import (KEEP_RUN_BEATS, MAX_PHASE_OFFSET, MAX_SWITCH_GAP, nearest_distance,
+                          repair, robust_smooth)
 
 if TYPE_CHECKING:
     from .segmentation import TempoSection
@@ -84,6 +85,52 @@ def analyse(raw_beats: np.ndarray, repaired: np.ndarray | None = None,
         max_drift_ms=float(np.percentile(drift, 98) * 1000),
         spread_ms=float(np.percentile(nearest_distance(raw, beats), 95) * 1000),
     )
+
+
+def undo_half_beat_shifts(raw_beats: np.ndarray, repaired: np.ndarray, start: float,
+                          period: float) -> tuple[np.ndarray, np.ndarray, list[float]]:
+    """Take switches between beat and off-beat out of beats tracked on the output.
+
+    With steady eighth notes the tracker can move to the off-beat gradually, with
+    ordinary intervals, so `align_phase` sees no rebuilt stretch to correct. On
+    the output the grid is known (`start`, `period`), so the phase of every beat
+    is too. A switch is a short crossing between two long runs of beats, one on
+    the grid and one halfway between its lines. The beats of the off-beat run are
+    moved half a beat and the crossing is rebuilt at constant tempo.
+
+    A crossing longer than either run is left alone: a wrong tempo also passes
+    through beat and off-beat, but spends more time in between than on them.
+
+    Beat times alone cannot tell a tracker switch from a real half-beat jump in
+    the audio, so the time of every switch is returned, to be reported.
+    Returns (raw beats, repaired beats, switch times).
+    """
+    phase = (robust_smooth(repaired, ANALYSIS_WINDOW) - start) / period
+    half_beats = np.round(2 * phase)
+    off_beat = half_beats % 2 == 1
+    settled = np.nonzero(np.abs(phase - half_beats / 2) <= MAX_PHASE_OFFSET)[0]
+    runs = [r for r in np.split(settled, np.nonzero(np.diff(off_beat[settled]))[0] + 1)
+            if len(r) >= KEEP_RUN_BEATS]
+
+    raw, moved = raw_beats.copy(), repaired.copy()
+    keep_raw = np.ones(len(raw), dtype=bool)
+    keep = np.ones(len(moved), dtype=bool)
+    times: list[float] = []
+    margin = ANALYSIS_WINDOW // 2   # smoothing blurs where the crossing starts and ends
+    for r0, r1 in zip(runs, runs[1:]):
+        gap = r1[0] - r0[-1]
+        if off_beat[r0[0]] == off_beat[r1[0]] or gap > min(len(r0), len(r1), MAX_SWITCH_GAP):
+            continue
+        a, b = r0[-1] - margin, r1[0] + margin
+        shift = -0.5 * period if off_beat[r1[0]] else 0.5 * period
+        moved[b:] += shift
+        raw[raw_beats >= repaired[b]] += shift
+        keep[a + 1:b] = False
+        keep_raw &= (raw_beats <= repaired[a]) | (raw_beats >= repaired[b])
+        times.append(float(repaired[a] + repaired[b]) / 2)
+    if not times:
+        return raw_beats, repaired, times
+    return raw[keep_raw], repair(moved, keep)[0], times
 
 
 def build(beats: np.ndarray, duration: float, sections: Sequence["TempoSection"],

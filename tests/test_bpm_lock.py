@@ -121,6 +121,48 @@ class TimeMap(unittest.TestCase):
         self.assertAlmostEqual(tempo_map.choose_target_bpm(beats, 1.0), 87.0)
 
 
+class Verification(unittest.TestCase):
+    PERIOD = 60 / 159
+
+    def _switched(self) -> tuple[np.ndarray, np.ndarray]:
+        """(grid, tracked beats): on the beat for 48 beats, then moving to the
+        off-beat over 16 beats with ordinary intervals, and staying there."""
+        k = np.arange(400)
+        phase = np.interp(k, [48, 64], [0.0, 0.5])
+        noise = np.random.default_rng(5).normal(0, 0.008, len(k))
+        return k * self.PERIOD, (k + phase) * self.PERIOD + noise
+
+    def test_switch_to_the_off_beat_is_not_reported_as_drift(self):
+        grid, tracked = self._switched()
+        self.assertGreater(tempo_map.analyse(tracked, tracked).max_drift_ms, 90)
+        sections = segmentation.single(grid, 159)
+        tmap = tempo_map.build(grid, grid[-1] + 1, sections)
+        check = beats_mod.BeatResult(beats=tracked, raw_beats=tracked, repaired=tracked,
+                                     reliable=np.ones(len(tracked), dtype=bool), tempo=159.0)
+        result, = BpmLocker._results(grid, sections, tmap, check)
+        self.assertLess(result.after.max_drift_ms, 25)
+        self.assertLess(result.after.spread_ms, 25)
+        self.assertAlmostEqual(result.after.detected_bpm, 159, delta=0.05)
+        self.assertEqual(len(result.half_beat_shifts), 1)
+        self.assertAlmostEqual(result.half_beat_shifts[0], 56 * self.PERIOD, delta=3)
+
+    def test_switch_back_to_the_beat_is_undone_too(self):
+        k = np.arange(400)
+        phase = np.interp(k, [100, 116, 250, 266], [0.0, 0.5, 0.5, 0.0])
+        tracked = (k + phase) * self.PERIOD
+        raw, repaired, times = tempo_map.undo_half_beat_shifts(tracked, tracked, 0.0, self.PERIOD)
+        self.assertEqual(len(times), 2)
+        self.assertLess(tempo_map.analyse(raw, repaired).max_drift_ms, 5)
+
+    def test_wrong_tempo_is_still_reported(self):
+        # 1 % too slow: the beats pass through beat and off-beat all the time.
+        tracked = np.arange(400) * self.PERIOD * 1.01
+        raw, repaired, times = tempo_map.undo_half_beat_shifts(tracked, tracked, 0.0, self.PERIOD)
+        self.assertEqual(times, [])
+        self.assertTrue(np.array_equal(repaired, tracked))
+        self.assertTrue(np.array_equal(raw, tracked))
+
+
 class Sections(unittest.TestCase):
     CHANGES = [(0, 150), (20, 170), (40, 160)]
 

@@ -154,9 +154,13 @@ Tracker and stretcher are injectable, so alternative implementations
   off-beat (common with steady eighths), the beats after it are moved back
   half a beat, so the fill is not stretched by half a beat. Real tempo changes
   are kept.
-- The verification after a stretch can still land on the off-beat for part of
-  the track. The reported `drift` can then read up to half a beat (about
-  190 ms at 159 BPM) even though the output tempo is steady.
+- The verification after a stretch can also land on the off-beat for part of
+  the track. Such a switch is recognised against the known output grid and left
+  out of `now`, `drift` and `spread`; its time in the output is printed below the
+  result and listed as `half_beat_shifts` in the JSON report. The check cannot
+  tell it from a real half-beat jump in the audio, so listen at that time. A
+  switch that takes longer than the steady stretch before or after it still
+  counts as drift.
 - A rebuilt stretch is locked at one constant tempo. If the playing speeds up
   or slows down inside a long fill, that change remains audible in the output
   for the length of the fill.
