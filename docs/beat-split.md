@@ -198,7 +198,7 @@ tempo with bpm-lock first and split its output.
 | `-o, --out-dir` | next to the input | Output folder. `split`: `<name>_beats<N>` by default, one subfolder per file when several are given |
 | `-f, --format` | as input | `wav`, `flac`, `aiff`, `mp3`, `m4a`, `ogg` |
 | `--fade MS` | `0` | Fade in/out at each cut |
-| `--smooth BEATS` | `17` | `export`: beats in the tempo smoothing window (`0` = none) |
+| `--smooth BEATS` | `17` | `export`: beats in the tempo smoothing window: `0` = none, otherwise at least `5` (even values round up to odd) |
 | `--reaper` | off | `export`: also write `<name>.markers.lua` for REAPER project markers |
 | `-b, --bpm` | detected | Known tempo; narrows detection to ±10 % (all commands) |
 | `--hint` | `120` | Detection prior when `--bpm` is not given |

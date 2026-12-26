@@ -4,9 +4,12 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.metadata import EntryPoint
 
+import numpy as np
+
 from audio_workbench import __version__
 from audio_workbench.cli import main
 from audio_workbench.command import Command, CommandError, Registry
+from audio_workbench.core.beats import MIN_SMOOTHING_WINDOW, robust_smooth, smoothing_window
 
 calls = []
 echo = Command("echo", "record the arguments", lambda argv, prog: calls.append((argv, prog)) or 0)
@@ -38,6 +41,31 @@ class InstalledCommands(unittest.TestCase):
             main(["bpm-lock", "--help"])
         self.assertEqual(exit_.exception.code, 0)
         self.assertIn("usage: awb bpm-lock", out.getvalue())
+
+
+class SmoothingWindow(unittest.TestCase):
+    """--smooth below 5 would not smooth at all (issue #1), so it is rejected."""
+
+    def test_too_small_windows_are_rejected(self):
+        for argv in (["bpm-lock", "a.wav"], ["beat-split", "export", "a.wav"]):
+            for value in ("-1", "1", "2", "3", "4"):
+                with self.subTest(argv=argv, smooth=value):
+                    err = io.StringIO()
+                    with self.assertRaises(SystemExit) as exit_, redirect_stderr(err):
+                        main([*argv, "--smooth", value])
+                    self.assertEqual(exit_.exception.code, 2)
+                    self.assertIn("at least 5", err.getvalue())
+
+    def test_zero_and_real_windows_are_accepted(self):
+        for value in ("0", "5", "6", "17"):
+            self.assertEqual(smoothing_window(value), int(value))
+
+    def test_smallest_accepted_window_smooths(self):
+        jitter = np.tile([0.0, 0.01], 10)
+        times = np.arange(20) * 0.5 + jitter
+        self.assertTrue(np.allclose(robust_smooth(times, 3), times, rtol=0, atol=1e-9))
+        self.assertFalse(np.allclose(robust_smooth(times, MIN_SMOOTHING_WINDOW), times,
+                                     rtol=0, atol=1e-4))
 
 
 class Dispatch(unittest.TestCase):

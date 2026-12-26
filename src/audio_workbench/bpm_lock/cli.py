@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..command import Command
+from ..core.beats import smoothing_window
 from . import stretchers
 from .pipeline import BpmLocker, Options, Report
 from .tempo_map import octave_factor
@@ -148,8 +149,9 @@ def build_parser(prog: str = "bpm-lock") -> argparse.ArgumentParser:
     p.add_argument("-r", "--reference", metavar="NAME",
                    help="stem that defines the tempo (file name or part of it, e.g. 'drums'); "
                         "implies --stems. Default: the sum of all stems")
-    p.add_argument("--smooth", type=int, default=9,
-                   help="beats in drift-smoothing window (default 9; 0 = follow every beat)")
+    p.add_argument("--smooth", type=smoothing_window, default=9, metavar="BEATS",
+                   help="beats in drift-smoothing window: 0 = follow every beat, otherwise "
+                        "at least 5 (default 9)")
     p.add_argument("--skip-below", type=float, default=0.0, metavar="MS",
                    help="leave files untouched when drift is below MS and BPM already matches")
     p.add_argument("-o", "--out-dir", type=Path, help="output folder (default: next to input)")

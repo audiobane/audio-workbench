@@ -6,6 +6,7 @@ so an alternative (e.g. librosa/madmom based) tracker can be plugged in.
 """
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
 import warnings
 from typing import Protocol
@@ -26,6 +27,8 @@ MAX_ANCHOR_SLIP = 0.25    # beats a rebuilt stretch may deviate from a whole cou
 KEEP_RUN_BEATS = 16       # reliable runs this long are never dropped as off phase
 MAX_SWITCH_GAP = 64       # beats; longer rebuilt stretches are not checked for an
                           # off-beat switch (the count is too uncertain there)
+MIN_SMOOTHING_WINDOW = 5  # beats; a quadratic fits 3 points exactly, so smaller
+                          # windows do not smooth (see robust_smooth)
 
 
 class BeatTracker(Protocol):
@@ -47,7 +50,7 @@ class TrackerConfig:
     bpm_min: float = 60.0
     bpm_max: float = 240.0
     tightness: float = 100.0
-    smoothing_beats: int = 9   # odd window for drift smoothing; 0 disables
+    smoothing_beats: int = 9   # window for drift smoothing; 0 disables, below 5 does nothing
 
 
 class DynamicProgrammingBeatTracker:
@@ -435,7 +438,9 @@ def nearest_distance(times: np.ndarray, grid: np.ndarray) -> np.ndarray:
 def robust_smooth(times: np.ndarray, window: int, iterations: int = 3) -> np.ndarray:
     """Local quadratic fit of beat time vs. beat index with outlier rejection.
 
-    Removes per-beat detection jitter while following slow tempo drift.
+    Removes per-beat detection jitter while following slow tempo drift. An even
+    window is rounded up to the next odd one. Windows of 3 or less return the
+    input unchanged: a quadratic passes through 3 points exactly.
     """
     if window <= 2 or len(times) < window:
         return times.copy()
@@ -448,3 +453,15 @@ def robust_smooth(times: np.ndarray, window: int, iterations: int = 3) -> np.nda
         outlier = np.abs(resid) > 4 * 1.4826 * mad
         x = np.where(outlier, fit, times)
     return signal.savgol_filter(x, window, polyorder=2, mode="interp")
+
+
+def smoothing_window(text: str) -> int:
+    """argparse type for `--smooth`: 0 (no smoothing) or at least 5 beats.
+
+    Smaller windows would silently behave like 0 (see robust_smooth).
+    """
+    value = int(text)
+    if value != 0 and value < MIN_SMOOTHING_WINDOW:
+        raise argparse.ArgumentTypeError(
+            f"must be 0 (no smoothing) or at least {MIN_SMOOTHING_WINDOW} beats, got {value}")
+    return value

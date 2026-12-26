@@ -12,6 +12,13 @@ The history of the tools before they were merged is in
 ### Changed
 - Updated repository URLs for the move to `audiobane/audio-workbench`.
 
+### Fixed
+- `bpm-lock --smooth` and `beat-split export --smooth` reject negative values
+  and values from 1 to 4 instead of accepting them. Negative windows and
+  windows of 1 to 3 beats silently behaved like `0` (a quadratic fits 3 beats
+  exactly), and 4 was quietly widened to 5.
+  The window is now `0` or at least `5`.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed

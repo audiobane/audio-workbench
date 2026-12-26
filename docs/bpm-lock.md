@@ -111,7 +111,7 @@ options, including `--tolerance`, work the same.
 | `--hint` | `120` | Detection prior when `--bpm` is not given |
 | `-s, --stems` | off | Treat each folder as one stem set with a shared time map |
 | `-r, --reference NAME` | mix | Stem that defines the tempo (implies `--stems`) |
-| `--smooth` | `9` | Beats in the drift-smoothing window (`0` = follow every beat) |
+| `--smooth BEATS` | `9` | Beats in the drift-smoothing window: `0` = follow every beat, otherwise at least `5` (even values round up to odd) |
 | `--skip-below MS` | `0` | Leave files untouched when drift < MS and BPM already matches |
 | `-o, --out-dir` | next to input | Output folder |
 | `--suffix` | `_locked` | Output filename suffix (inputs containing it are skipped) |

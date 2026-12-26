@@ -11,6 +11,7 @@ import numpy as np
 from .. import __version__
 from ..command import Command
 from ..core import audio_io
+from ..core.beats import smoothing_window
 from . import beatmap, splitter, tempomap
 from .beatmap import BeatMap
 
@@ -249,9 +250,10 @@ def build_parser(prog: str = "beat-split") -> argparse.ArgumentParser:
                     help="track again even if <file>.beats.json exists")
     ex.add_argument("-o", "--out-dir", type=Path,
                     help="output folder (default: next to the input, <name>.tempo.mid)")
-    ex.add_argument("--smooth", type=int, default=tempomap.SMOOTH_BEATS, metavar="BEATS",
-                    help="beats in the tempo smoothing window (default 17; 0 = follow every "
-                         "detected beat, including its jitter)")
+    ex.add_argument("--smooth", type=smoothing_window, default=tempomap.SMOOTH_BEATS,
+                    metavar="BEATS",
+                    help="beats in the tempo smoothing window: 0 = follow every detected "
+                         "beat, including its jitter, otherwise at least 5 (default 17)")
     ex.add_argument("--reaper", action="store_true",
                     help="also write <name>.markers.lua, a ReaScript that adds the section "
                          "markers as REAPER project markers")
